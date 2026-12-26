@@ -50,7 +50,8 @@ def links():
     """(label, url) for the About page, only the ones that are set."""
     out = [("Website", SITE)] if SITE else []
     if WINDOWS:  # bugs of this version aren't the original project's
-        out += [("Original project (Linux)", repo_url())]
+        win = "https://github.com/snowshoe5055/g502-hub"
+        out += [("Source code", win), ("Report a bug", win + "/issues"), ("Original project (Linux)", repo_url())]
     elif GITHUB:
         out += [("Source code", repo_url()), ("Report a bug", repo_url() + "/issues")]
     if REDDIT:

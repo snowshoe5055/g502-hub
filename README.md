@@ -1,3 +1,7 @@
+> **This is a copy of [Ahmed Saad's G502 Hub](https://github.com/Ahmedxsaad/g502-hub) that also runs on Windows.**
+> The app and its design are his work; please send bugs in the Windows version [here](https://github.com/snowshoe5055/g502-hub/issues), not to him.
+> Get the Windows test version under [Releases](https://github.com/snowshoe5055/g502-hub/releases), or [read about it](#windows-test-version).
+
 # G502 Hub
 
 [![1,300+ downloads](https://img.shields.io/badge/downloads-1%2C300%2B-0b7fb8)](https://github.com/Ahmedxsaad/g502-hub/releases)
