@@ -7,7 +7,9 @@ python3 - <<'PY'
 import importlib, pkgutil
 import g502hub
 assert g502hub.__file__.startswith("/usr/lib/python3/dist-packages/g502hub/"), g502hub.__file__
-names = [m.name for m in pkgutil.walk_packages(g502hub.__path__, "g502hub.") if not m.name.endswith("__main__")]
+windows = {"g502hub.context_win", "g502hub.winhid", "g502hub.effects.screen_win", "g502hub.effects.sendinput"}
+names = [m.name for m in pkgutil.walk_packages(g502hub.__path__, "g502hub.")
+         if not m.name.endswith("__main__") and m.name not in windows]
 for name in names:
     importlib.import_module(name)
 print(f"{len(names)} modules import from {g502hub.__path__[0]}")
