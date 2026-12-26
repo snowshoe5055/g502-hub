@@ -17,6 +17,8 @@ permissions:
 
 jobs:
   check:
+    # Only for the original project: this copy has nothing to do with the AUR package
+    if: github.repository == 'Ahmedxsaad/g502-hub'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
