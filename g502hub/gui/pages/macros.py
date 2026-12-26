@@ -51,7 +51,7 @@ class Recorder(QPushButton):
     def _record(self, e, down):
         if e.isAutoRepeat():
             return
-        code = e.nativeScanCode() - 8
+        code = keys.evdev_from_native(e.nativeScanCode())
         if down and code == 1 and not self._mods:  # Esc stops
             self.setChecked(False)
             return

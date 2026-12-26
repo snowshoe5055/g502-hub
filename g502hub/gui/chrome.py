@@ -6,7 +6,7 @@ small capitals and the soft glow of a lit LED.
 
 from PySide6.QtCore import (QCoreApplication, QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, QSize,
                             Qt, Signal)
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QRadialGradient
+from PySide6.QtGui import QIcon, QImage, QPixmap, QColor, QFont, QFontMetrics, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import QAbstractButton, QMenu, QWidget, QWidgetAction
 
 from . import theme
@@ -102,12 +102,32 @@ class Mark(QWidget):
         self.setFixedSize(size, size)
 
     def paintEvent(self, _):
-        p = _painter(self)
-        s = self.width()
-        p.setPen(QPen(QColor("#262b36"), 1))
-        p.setBrush(QColor("#07080b"))
-        p.drawRoundedRect(QRectF(0.5, 0.5, s - 1, s - 1), s * 0.27, s * 0.27)
-        dot(p, QPointF(s / 2, s / 2), s * 0.42, theme.ACCENT)
+        paint_mark(_painter(self), self.width())
+
+
+def paint_mark(p, s):
+    p.setPen(QPen(QColor("#262b36"), 1))
+    p.setBrush(QColor("#07080b"))
+    p.drawRoundedRect(QRectF(0.5, 0.5, s - 1, s - 1), s * 0.27, s * 0.27)
+    dot(p, QPointF(s / 2, s / 2), s * 0.42, theme.ACCENT)
+
+
+def app_image(size):
+    """The mark as a picture: the window's and the .exe's icon on Windows."""
+    image = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(0)
+    p = QPainter(image)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    paint_mark(p, size)
+    p.end()
+    return image
+
+
+def app_icon():
+    icon = QIcon()
+    for size in (16, 24, 32, 48, 64, 256):
+        icon.addPixmap(QPixmap.fromImage(app_image(size)))
+    return icon
 
 
 class RailButton(QAbstractButton):

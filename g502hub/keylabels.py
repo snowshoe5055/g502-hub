@@ -8,6 +8,7 @@ import ctypes
 import ctypes.util
 import re
 import subprocess
+import sys
 
 from . import keys
 
@@ -20,8 +21,9 @@ SPECIAL_LABELS = {
     "pagedown": "Page Down", "right": "→", "left": "←", "down": "↓", "up": "↑",
     "numlock": "Num Lock", "kpenter": "Num Enter", "menu": "Menu",
 }
-MODIFIER_LABELS = {0x01: "Ctrl", 0x02: "Shift", 0x04: "Alt", 0x08: "Meta",
-                   0x10: "Right Ctrl", 0x20: "Right Shift", 0x40: "AltGr", 0x80: "Right Meta"}
+_SUPER = "Win" if sys.platform == "win32" else "Meta"
+MODIFIER_LABELS = {0x01: "Ctrl", 0x02: "Shift", 0x04: "Alt", 0x08: _SUPER,
+                   0x10: "Right Ctrl", 0x20: "Right Shift", 0x40: "AltGr", 0x80: f"Right {_SUPER}"}
 
 
 class _XkbRuleNames(ctypes.Structure):

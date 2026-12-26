@@ -8,6 +8,7 @@ only a tiny RGB image reaches Python.
 import asyncio
 import os
 import secrets
+import sys
 import threading
 
 import numpy as np
@@ -165,6 +166,12 @@ class ScreenCapture:
         with self._lock:
             if self.state in ("starting", "running"):
                 return
+            if sys.platform == "win32" and self._bus_address is None:
+                from .screen_win import GdiPump
+                pump = GdiPump(self.size, self.fps, on_error=self._fail)
+                self.source_size = pump.start()
+                self._pump, self.state, self.error = pump, "running", None
+                return
             self.state, self.error = "starting", None
             self._stopping = False
             self._thread = threading.Thread(target=self._run, daemon=True, name="g502hub-portal")
@@ -172,8 +179,15 @@ class ScreenCapture:
 
     def stop(self):
         with self._lock:
+            if self._thread is None and self._pump is not None:  # Windows
+                pump, self._pump = self._pump, None
+                self.state = "idle" if self.state == "running" else self.state
+            else:
+                pump = None
             self._stopping = True  # in case the thread hasn't created its task yet
             loop, task, thread = self._loop, self._task, self._thread
+        if pump is not None:
+            pump.stop()
         if loop is not None and task is not None:
             try:
                 loop.call_soon_threadsafe(task.cancel)

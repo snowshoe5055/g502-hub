@@ -11,6 +11,7 @@ import colorsys
 import json
 import os
 import re
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -136,6 +137,11 @@ class GameStateServer:
 def _steam_root(root=None):
     if root is not None:
         return Path(root)
+    if sys.platform == "win32":
+        from ..context_win import steam_root
+        found = steam_root()
+        if found:
+            return found
     return next((r for r in STEAM_ROOTS if (r / "steamapps").is_dir()), STEAM_ROOTS[0])
 
 

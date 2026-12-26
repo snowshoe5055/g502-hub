@@ -1,10 +1,9 @@
 """Small persistent app settings in ~/.config/g502-hub/settings.json."""
 
 import json
-import os
-from pathlib import Path
+from . import paths
 
-PATH = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "g502-hub" / "settings.json"
+PATH = paths.config_dir() / "settings.json"
 
 
 def load():

@@ -1,5 +1,7 @@
 """Names for HID keyboard usages, modifiers and consumer-control usages."""
 
+import sys
+
 MODIFIERS = {
     "ctrl": 0x01, "shift": 0x02, "alt": 0x04, "super": 0x08,
     "rctrl": 0x10, "rshift": 0x20, "altgr": 0x40, "rsuper": 0x80,
@@ -76,6 +78,34 @@ EVDEV_TO_HID = {code: usage for usage, code in HID_TO_EVDEV.items()}
 MODIFIER_EVDEV = {0x01: 29, 0x02: 42, 0x04: 56, 0x08: 125,
                   0x10: 97, 0x20: 54, 0x40: 100, 0x80: 126}
 EVDEV_TO_MODIFIER = {code: bit for bit, code in MODIFIER_EVDEV.items()}
+
+# Windows: evdev code -> set-1 scan code of keys sent with the E0 (extended) prefix.
+# evdev codes 1-88 are the plain set-1 scan codes themselves.
+EXTENDED_SCAN = {
+    96: 0x1C, 97: 0x1D, 98: 0x35, 99: 0x37, 100: 0x38,          # KP enter, R ctrl, KP /, PrtSc, R alt
+    102: 0x47, 103: 0x48, 104: 0x49, 105: 0x4B, 106: 0x4D,      # home, up, page up, left, right
+    107: 0x4F, 108: 0x50, 109: 0x51, 110: 0x52, 111: 0x53,      # end, down, page down, insert, delete
+    125: 0x5B, 126: 0x5C, 127: 0x5D,                            # L win, R win, menu
+}
+_SCAN_TO_EVDEV_EXTENDED = {scan: code for code, scan in EXTENDED_SCAN.items()}
+# F13-F24 have plain scan codes outside 1-88
+_SCAN_TO_EVDEV_PLAIN = dict(zip([0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x76],
+                                range(183, 195)))
+
+
+def evdev_from_native(scan, platform=sys.platform):
+    """evdev key code from Qt's QKeyEvent.nativeScanCode(), or 0.
+
+    X11/Wayland report the X keycode, which is evdev + 8. Windows reports the
+    set-1 scan code, with 0x100 added for extended (E0) keys.
+    """
+    if platform != "win32":
+        return scan - 8
+    if scan & 0x100:
+        return _SCAN_TO_EVDEV_EXTENDED.get(scan & 0xFF, 0)
+    if 1 <= scan <= 88:
+        return scan
+    return _SCAN_TO_EVDEV_PLAIN.get(scan, 0)
 
 
 def key_name(usage):

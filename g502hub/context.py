@@ -9,6 +9,7 @@ Three sources, each allowed to fail on its own (see ContextWatcher.errors):
 import asyncio
 import os
 import re
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -80,6 +81,9 @@ def parse_vdf(text):
 
 
 def steam_root(home=None):
+    if sys.platform == "win32" and home is None:
+        from .context_win import steam_root as windows_root
+        return windows_root()
     home = Path(home or Path.home())
     for candidate in (home / ".local/share/Steam", home / ".steam/steam", home / ".steam/root"):
         if (candidate / "steamapps").is_dir():
@@ -229,7 +233,7 @@ class SteamScanner:
     def __init__(self, proc="/proc", root=None, uid=None):
         self.proc = Path(proc)
         self.root = root
-        self.uid = os.getuid() if uid is None else uid
+        self.uid = (os.getuid() if hasattr(os, "getuid") else 0) if uid is None else uid
         self._seen = {}  # pid -> (appid, is_shortcut) or None
         self._names = {}
         self._art = {}
@@ -370,7 +374,12 @@ class ContextWatcher:
         if self._threads:
             return
         self._stop.clear()
-        for target in (self._dbus_thread, self._steam_thread):
+        targets = (self._dbus_thread, self._steam_thread)
+        if sys.platform == "win32":
+            from .context_win import WindowsScanner
+            self._win_scanner = WindowsScanner(self._scanner)
+            targets = (self._window_poll_thread, self._steam_thread)
+        for target in targets:
             t = threading.Thread(target=target, daemon=True, name=f"g502hub-{target.__name__}")
             t.start()
             self._threads.append(t)
@@ -407,13 +416,28 @@ class ContextWatcher:
     def _steam_thread(self):
         while not self._stop.is_set():
             try:
-                running = self._scanner.scan()
+                scanner = getattr(self, "_win_scanner", None) or self._scanner
+                running = scanner.scan()
                 with self._lock:
                     self._running = running
                 self._error("steam", None)
             except Exception as e:  # keep scanning; report why
                 self._error("steam", f"{type(e).__name__}: {e}")
             self._stop.wait(STEAM_SCAN_S)
+
+    # ------------------------------------------------------------ Windows
+
+    def _window_poll_thread(self):
+        from .context_win import foreground_window
+        while not self._stop.is_set():
+            try:
+                window = foreground_window()
+                with self._lock:
+                    self._window = window
+                self._error("window", None)
+            except Exception as e:  # keep polling; report why
+                self._error("window", f"{type(e).__name__}: {e}")
+            self._stop.wait(0.5)
 
     # ------------------------------------------------------------ D-Bus
 

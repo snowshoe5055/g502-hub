@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, QProcess, Signal
 
 import g502hub
 
-from .. import udev
+from .. import about, udev
 
 UDEV_RULE_PATH = "/etc/udev/rules.d/70-g502-hub.rules"
 PACKAGED_RULE_PATH = "/usr/lib/udev/rules.d/70-g502-hub.rules"  # where distro packages put it
@@ -20,13 +20,24 @@ CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 AUTOSTART = CONFIG / "autostart" / "g502-hub.desktop"
 
 
+ROOT = None if getattr(sys, "frozen", False) else str(Path(g502hub.__file__).resolve().parent.parent)
+
+
 def launch_command(*args):
-    """The command that starts this app, whether installed or run from a checkout."""
+    """The command that starts this app, whether installed, a Windows .exe or run from a checkout."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, *args]
     root = Path(g502hub.__file__).resolve().parent.parent
     cmd = [sys.executable, "-m", "g502hub.gui", *args]
     if (root / "pyproject.toml").exists():  # a source checkout, not an installed package
+        if WINDOWS:  # no env command; run it from the checkout
+            return cmd
         cmd = ["env", f"PYTHONPATH={root}", *cmd]
     return cmd
+
+
+WINDOWS = sys.platform == "win32"
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"  # what Windows starts when this user logs in
 
 
 def process_running(name, proc="/proc"):
@@ -34,6 +45,9 @@ def process_running(name, proc="/proc"):
 
     Reads /proc instead of starting pgrep, which takes several times longer at startup.
     """
+    if WINDOWS:
+        from ..context_win import running_programs
+        return name.lower() in running_programs()
     target = name[:15].encode()
     try:
         pids = [p for p in os.listdir(proc) if p.isdigit()]
@@ -51,11 +65,35 @@ def process_running(name, proc="/proc"):
 
 # ------------------------------------------------------------ start at login
 
+def _run_key(write=False):
+    import winreg
+    return winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE if write else winreg.KEY_READ)
+
+
 def autostart_enabled():
+    if WINDOWS:
+        import winreg
+        try:
+            with _run_key() as key:
+                return bool(winreg.QueryValueEx(key, "G502 Hub")[0])
+        except OSError:
+            return False
     return AUTOSTART.exists()
 
 
 def set_autostart(on):
+    if WINDOWS:
+        import subprocess
+        import winreg
+        with _run_key(write=True) as key:
+            if on:
+                winreg.SetValueEx(key, "G502 Hub", 0, winreg.REG_SZ, subprocess.list2cmdline(launch_command("--tray")))
+            else:
+                try:
+                    winreg.DeleteValue(key, "G502 Hub")
+                except OSError:  # it wasn't there
+                    pass
+        return
     if not on:
         AUTOSTART.unlink(missing_ok=True)
         return
@@ -76,7 +114,10 @@ X-KDE-autostart-after=panel
 # ------------------------------------------------------------ on-screen popup
 
 def show_osd(text, icon="input-mouse"):
-    """Plasma's own volume-style popup; does nothing elsewhere."""
+    """Plasma's own volume-style popup, or the app's on Windows; does nothing elsewhere."""
+    if WINDOWS:
+        from .osd import show
+        return show(text)
     from PySide6.QtDBus import QDBusConnection, QDBusMessage
     bus = QDBusConnection.sessionBus()
     if not bus.isConnected():
@@ -91,6 +132,8 @@ def show_osd(text, icon="input-mouse"):
 
 def udev_rule_status():
     """"current", "old" (a rule from an earlier version) or "missing"."""
+    if WINDOWS:  # every user can open the mouse
+        return "current"
     status = "missing"
     for path in (UDEV_RULE_PATH, PACKAGED_RULE_PATH):
         try:
@@ -136,6 +179,13 @@ def session_info():
     """Lines for bug reports."""
     from PySide6 import __version__ as pyside_version
     from PySide6.QtCore import qVersion
+    if WINDOWS:
+        build = sys.getwindowsversion().build
+        return [
+            f"G502 Hub {about.DISPLAY_VERSION}",
+            f"Python {sys.version.split()[0]}, Qt {qVersion()}, PySide6 {pyside_version}",
+            f"Windows {11 if build >= 22000 else 10}, build {build}",
+        ]
     try:
         kernel = os.uname().release
     except AttributeError:

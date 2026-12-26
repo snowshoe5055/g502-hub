@@ -1,11 +1,12 @@
 """The dark theme, in G HUB's spirit: palette, fonts, stylesheet and painted icons."""
 
+import sys
 from functools import lru_cache
 from math import cos, pi, sin
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap
+from PySide6.QtGui import QFontDatabase, QColor, QFont, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap
 
 ASSETS = Path(__file__).with_name("assets").as_posix()
 
@@ -34,7 +35,7 @@ FONT_FAMILY = "Inter"
 STYLESHEET = f"""
 * {{
     font-family: "{FONT_FAMILY}", "Noto Sans", "Noto Sans Arabic", "Noto Sans CJK SC", "Noto Sans CJK JP",
-                 "Noto Sans CJK KR", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+                 "Noto Sans CJK KR", "Source Han Sans SC", "Segoe UI", "Microsoft YaHei", sans-serif;
     font-size: 13px;
     color: {TEXT};
 }}
@@ -278,6 +279,13 @@ def palette():
     for role in (R.WindowText, R.Text, R.ButtonText):
         pal.setColor(QPalette.ColorGroup.Disabled, role, QColor(FAINT))
     return pal
+
+
+def load_fonts():
+    """Windows doesn't come with Inter, so the app brings it along. Needs a QApplication."""
+    if sys.platform == "win32":
+        for path in sorted((Path(__file__).parent / "assets" / "fonts").glob("*.otf")):
+            QFontDatabase.addApplicationFont(str(path))
 
 
 def font(size=13, weight=QFont.Weight.Normal):

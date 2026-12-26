@@ -1,6 +1,7 @@
 """SETTINGS page: language, startup, updates, on-screen popups, mouse picture, device access, game integrations."""
 
 import os
+import sys
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea,
@@ -136,6 +137,7 @@ class SettingsPage(Page):
         self.osd.setChecked(settings.load().get("osd", True))
         self.osd.toggled.connect(lambda on: settings.update(osd=on))
         col.addWidget(setting(self.tr("Show DPI and profile changes on screen"),
+                              self.tr("A small popup at the bottom of the screen.") if sys.platform == "win32" else
                               self.tr("Uses the KDE Plasma on-screen display."), self.osd))
         col.addWidget(line())
         to_about = LinkButton(self.tr("Updates in About") + "  ›")
@@ -171,6 +173,7 @@ class SettingsPage(Page):
         self._fix = system.PermissionFix()
         self._fix.finished.connect(self._fixed)
         right.addWidget(self.access_card)
+        self.access_card.setVisible(sys.platform != "win32")  # Windows lets every user open the mouse
 
         # Lighting integrations: hidden for a mouse without lights
         self.light_settings = QWidget()
@@ -204,6 +207,7 @@ class SettingsPage(Page):
         self.bridge_col.setSpacing(2)
         col.addWidget(self.bridge)
         lcol.addWidget(bridge)
+        bridge.setVisible(sys.platform != "win32")
         right.addWidget(self.light_settings)
         right.addStretch()
         self.updates.changed.connect(self._show_update_line)
@@ -211,6 +215,9 @@ class SettingsPage(Page):
 
     def _show_update_line(self):
         u = self.updates
+        if u.kind == "windows":
+            self.update_row.detail.setText(self.tr("You have G502 Hub {version}.").format(version=about.DISPLAY_VERSION))
+            return
         text = (self.tr("G502 Hub {version} is out (you have {current}).").format(version=u.latest.version, current=about.VERSION)
                 if u.available else
                 self.tr("G502 Hub {version} is the latest version.").format(version=about.VERSION) if u.latest else
@@ -296,6 +303,8 @@ class SettingsPage(Page):
         self._show_games()
 
     def _show_bridge(self):
+        if sys.platform == "win32":  # it's for Windows games on Linux
+            return
         while self.bridge_col.count():
             item = self.bridge_col.takeAt(0)
             if item.widget():

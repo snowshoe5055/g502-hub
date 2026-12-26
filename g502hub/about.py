@@ -1,10 +1,19 @@
 """Who made this, and where to find it. Shown on the About page."""
 
+import sys
+
 from . import __version__
 
 APP_NAME = "G502 Hub"
 TAGLINE = "An unofficial G HUB alternative for Logitech G502 mice, on Linux"
 VERSION = __version__
+WINDOWS = sys.platform == "win32"
+# The Windows version counts its own builds on top of VERSION. Its updates don't come from the
+# Linux app's releases, so it doesn't check for any until it has a home of its own.
+WINDOWS_BUILD = 1
+DISPLAY_VERSION = f"{VERSION} for Windows, test build {WINDOWS_BUILD}" if WINDOWS else VERSION
+if WINDOWS:
+    TAGLINE = "An unofficial G HUB alternative for Logitech G502 mice, on Windows"
 AUTHOR = "Ahmed Saad"
 
 # Links on the About page; empty ones are hidden.
@@ -28,6 +37,7 @@ CREDITS = [
     ("cvuchener/hidpp", "https://github.com/cvuchener/hidpp"),
     ("OpenRGB", "https://gitlab.com/CalcProgrammer1/OpenRGB"),
     ("Linux hid-logitech-hidpp", "https://github.com/torvalds/linux"),
+    *([("g502-hub-windows by mtaelp (first Windows port)", "https://github.com/mtaelp/g502-hub-windows")] if WINDOWS else []),
     ("pxmouse (Lua engine)", "https://github.com/Gianlz/pxmouse"),
 ]
 
@@ -39,7 +49,9 @@ def repo_url():
 def links():
     """(label, url) for the About page, only the ones that are set."""
     out = [("Website", SITE)] if SITE else []
-    if GITHUB:
+    if WINDOWS:  # bugs of this version aren't the original project's
+        out += [("Original project (Linux)", repo_url())]
+    elif GITHUB:
         out += [("Source code", repo_url()), ("Report a bug", repo_url() + "/issues")]
     if REDDIT:
         out.append(("Reddit", f"https://www.reddit.com/user/{REDDIT}"))

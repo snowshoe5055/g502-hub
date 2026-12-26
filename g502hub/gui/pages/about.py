@@ -20,6 +20,8 @@ LINK_ICONS = {"Website": "globe", "Source code": "code", "Report a bug": "bug"}
 # about.py stays free of Qt (the command line reads it too); its words are translated here.
 ABOUT_TEXT = (
     QT_TRANSLATE_NOOP("AboutPage", "An unofficial G HUB alternative for Logitech G502 mice, on Linux"),
+    QT_TRANSLATE_NOOP("AboutPage", "An unofficial G HUB alternative for Logitech G502 mice, on Windows"),
+    QT_TRANSLATE_NOOP("AboutPage", "Original project (Linux)"),
     QT_TRANSLATE_NOOP("AboutPage", "Website"),
     QT_TRANSLATE_NOOP("AboutPage", "Source code"),
     QT_TRANSLATE_NOOP("AboutPage", "Report a bug"),
@@ -34,6 +36,10 @@ ABOUT_TEXT = (
 
 def desktop_name(env=os.environ):
     """"Plasma 6 · Wayland", "GNOME · X11": the desktop and its display server, as people call them."""
+    if sys.platform == "win32":
+        # Windows 11 still calls itself 10; its builds start at 22000
+        build = sys.getwindowsversion().build
+        return f"Windows {11 if build >= 22000 else 10} · {build}"
     desktop = (env.get("XDG_CURRENT_DESKTOP") or "?").split(":")[-1].removeprefix("X-")  # "ubuntu:GNOME"
     if desktop == "KDE":
         desktop = f"Plasma {env.get('KDE_SESSION_VERSION', '')}".strip()
@@ -234,7 +240,9 @@ class AboutPage(Page):
         col.addLayout(self.notes)
         col.addStretch()
         col.addWidget(self._line())
-        auto = QHBoxLayout()
+        self.auto_row = QWidget()
+        auto = QHBoxLayout(self.auto_row)
+        auto.setContentsMargins(0, 0, 0, 0)
         auto_label = QLabel(self.tr("Check for updates once a day"))
         auto_label.setWordWrap(True)
         auto.addWidget(auto_label, 1)
@@ -243,7 +251,7 @@ class AboutPage(Page):
         self.update_check.setChecked(settings.load().get("update_check", True))
         self.update_check.toggled.connect(self._toggle_update_check)
         auto.addWidget(self.update_check)
-        col.addLayout(auto)
+        col.addWidget(self.auto_row)
         self.update_btn = QPushButton()  # check, update or restart, whichever comes next
         self.update_btn.clicked.connect(self._update_clicked)
         col.addWidget(self.update_btn)
@@ -302,6 +310,11 @@ class AboutPage(Page):
         self.update_btn.style().unpolish(self.update_btn)
         self.update_btn.style().polish(self.update_btn)
         self.update_btn.setEnabled(not (u.checking or u.updating))
+        if u.kind == "windows":
+            self.update_status.setText(self.tr("You have G502 Hub {version}.").format(version=about.DISPLAY_VERSION) + " " +
+                                       self.tr("This version doesn't check for updates yet."))
+            self.update_btn.hide()
+            self.auto_row.hide()
         self.notes_btn.setVisible(u.available)
         # what's new: in the release that's out, or in this one once a check said it's the latest
         notes = u.latest.notes if u.latest and getattr(u.latest, "notes", None) else ()
@@ -366,7 +379,7 @@ class AboutPage(Page):
         from PySide6 import __version__ as pyside_version
         from PySide6.QtCore import qVersion
         s = self.state
-        facts = [("G502 Hub", about.VERSION), ("Python", sys.version.split()[0]),
+        facts = [("G502 Hub", about.VERSION + (f" · Windows test {about.WINDOWS_BUILD}" if about.WINDOWS else "")), ("Python", sys.version.split()[0]),
                  ("Qt · PySide6", f"{qVersion()} · {pyside_version}")]
         try:
             facts.append((self.tr("Kernel"), os.uname().release))

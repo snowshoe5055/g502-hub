@@ -74,6 +74,29 @@ installer are best effort; reports welcome.
 Close Piper / ratbagd while using G502 Hub: ratbagd overwrites the mouse's
 G-Shift layer whenever it saves.
 
+### Windows (test version)
+
+On Windows 10 and 11, G502 Hub is a single `G502Hub.exe` with nothing to install. Quit
+Logitech G HUB first: two programs writing to the mouse overwrite each other's settings.
+The exe isn't signed, so Windows may warn about it.
+
+It's been used on a G502 X PLUS through its LIGHTSPEED receiver. The other models share
+the same code but haven't been tried on Windows. Settings live in `%APPDATA%\g502-hub`,
+backups and `log.txt` in `%LOCALAPPDATA%\g502-hub`.
+
+Not on Windows yet: rules on what media is playing (window titles work), update checks,
+the battery level of the G502 LIGHTSPEED, and key names for layouts other than US. The
+audio visualizer hasn't been tested with real sound.
+
+To build it yourself, with Python 3.12 on Windows:
+
+```sh
+python -m pip install -r packaging/windows/requirements.txt
+python packaging/windows/build.py    # makes dist/G502Hub.exe
+```
+
+The Windows version started from [mtaelp/g502-hub-windows](https://github.com/mtaelp/g502-hub-windows).
+
 ## What it does
 
 **Lighting**

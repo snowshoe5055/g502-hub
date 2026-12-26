@@ -1,6 +1,8 @@
 """Main window: top bar, navigation rail, mouse view and page panels."""
 
+import getpass
 import os
+import subprocess
 import sys
 import time
 
@@ -15,6 +17,7 @@ from .. import about, settings
 from ..device import saved_leds
 from ..keylabels import KeyLabels
 from . import system, theme
+from .chrome import app_icon
 from .chrome import (Backdrop, BatteryPill, DeviceCard, DeviceChip, HelpButton, Mark, Menu, ProfilePill, RailButton,
                      RailMarker, Readout, Toast, UpdatePill, connection_text)
 from .i18n import setup_translation
@@ -740,6 +743,11 @@ class MainWindow(QMainWindow):
         self.live_dpi.setVisible(bool(profile and s.dpi_index in levels))
 
     def _warn_ratbagd(self):
+        if sys.platform == "win32":
+            if system.process_running("lghub_agent"):
+                self._status("error", self.tr("Logitech G HUB is running and may overwrite your settings. "
+                                              "Quit it from its icon in the tray."))
+            return
         if system.process_running("ratbagd"):
             self._status("error", self.tr("ratbagd (Piper) is running and may overwrite your G-Shift layer. "
                                           "Close Piper / stop ratbagd."))
@@ -787,13 +795,13 @@ class MainWindow(QMainWindow):
             return self.center if self.page.full else self.side  # a full-width page has no side column
         steps = [
             Step(self.tr("Welcome to G502 Hub"),
-                 self.tr("Set up your {model} on Linux: lighting, buttons, DPI, profiles and macros.\n\n"
+                 _windows(self.tr("Set up your {model} on Linux: lighting, buttons, DPI, profiles and macros.\n\n"
                          "What you change is saved on the mouse itself, so it keeps working on any computer, "
-                         "even without this app. This short tour shows where everything is.")
+                         "even without this app. This short tour shows where everything is."))
                  .format(model=s.model) if has_lights else
-                 self.tr("Set up your {model} on Linux: buttons, DPI, profiles and macros.\n\n"
+                 _windows(self.tr("Set up your {model} on Linux: buttons, DPI, profiles and macros.\n\n"
                          "What you change is saved on the mouse itself, so it keeps working on any computer, "
-                         "even without this app. This short tour shows where everything is.").format(model=s.model)),
+                         "even without this app. This short tour shows where everything is.")).format(model=s.model)),
             Step(self.tr("Profiles"),
                  self.tr("Your mouse holds {n} profiles. This is the one in use: pick another here, or press "
                          "G9 on the mouse. Every page edits the profile shown here.").format(n=len(s.profiles)),
@@ -854,7 +862,8 @@ class MainWindow(QMainWindow):
     def _make_tray(self):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return None
-        tray = QSystemTrayIcon(QIcon.fromTheme("input-mouse", theme.icon("assignments")), self)
+        tray = QSystemTrayIcon(app_icon() if sys.platform == "win32" else
+                               QIcon.fromTheme("input-mouse", theme.icon("assignments")), self)
         tray.setToolTip("G502 Hub")
         menu = QMenu(self)
         menu.addAction(self.tr("Open G502 Hub"), self._show_window)
@@ -966,7 +975,12 @@ class MainWindow(QMainWindow):
         super().closeEvent(e)
 
 
-INSTANCE = f"g502-hub-{os.getuid()}"
+def _windows(text):
+    """The tour's welcome, in any language, without the "on Linux"."""
+    return text.replace(" on Linux", "").replace("Linux", "Windows") if sys.platform == "win32" else text
+
+
+INSTANCE = f"g502-hub-{getpass.getuser() if sys.platform == 'win32' else os.getuid()}"
 # Started with --tray at login, G502 Hub can come up before the panel that holds the tray (#32)
 TRAY_WAIT_MS = 20_000
 
@@ -1031,6 +1045,9 @@ def main():
     app.setDesktopFileName("g502-hub")
     app.setQuitOnLastWindowClosed(False)  # the tray keeps live effects running
     app.setStyle("Fusion")
+    theme.load_fonts()
+    if sys.platform == "win32":  # Linux takes it from the desktop entry
+        app.setWindowIcon(app_icon())
     app.setPalette(theme.palette())
     app.setStyleSheet(theme.STYLESHEET)
     window = MainWindow()
@@ -1043,5 +1060,9 @@ def main():
     if window.restarting:
         # Everything is shut down and the mouse released; replace this process with a new copy
         cmd = system.launch_command()
+        if sys.platform == "win32":  # no exec there: start the new copy and leave
+            window._instance_server.close()  # or it would only bring this one up
+            subprocess.Popen(cmd, cwd=system.ROOT)
+            sys.exit(code)
         os.execvp(cmd[0], cmd)
     sys.exit(code)

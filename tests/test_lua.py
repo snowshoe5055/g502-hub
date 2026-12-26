@@ -224,6 +224,8 @@ class BlockOptional(importlib.abc.MetaPathFinder):
 sys.meta_path.insert(0, BlockOptional())
 import g502hub
 names = [m.name for m in pkgutil.walk_packages(g502hub.__path__, "g502hub.") if not m.name.endswith("__main__")]
+if sys.platform != "win32":  # these load Windows DLLs
+    names = [n for n in names if not n.endswith(("winhid", "_win", "sendinput"))]
 for name in names:
     importlib.import_module(name)
 from g502hub.effects import luaenv

@@ -3,16 +3,16 @@
 Function numbers and payloads come from docs/protocol.md.
 """
 
-import fcntl
 import functools
 import glob
 import os
+import sys
 import tempfile
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from . import onboard
+from . import onboard, paths
 from .hidpp import CORDED, ERR_BUSY, ERR_HARDWARE, Hidpp, HidppError, hidpp_nodes, phys_index
 
 VID = 0x046D
@@ -114,6 +114,42 @@ MS_TO_EXTENDED_RATE = {8: 0, 4: 1, 2: 2, 1: 3, 0.5: 4, 0.25: 5, 0.125: 6}
 MODE_ONBOARD, MODE_HOST = 1, 2
 ROM = 0x0100  # memory type 1 = read-only factory profiles
 SYS_CLASS = "/sys/class"  # tests point this at a made-up tree
+
+
+if sys.platform == "win32":
+    import msvcrt
+
+    def _try_lock(fd):
+        """Take the lock without waiting; False if another program has it."""
+        os.lseek(fd, 0, os.SEEK_SET)
+        try:
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        except OSError:
+            return False
+        return True
+
+    def _unlock(fd):
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+else:
+    import fcntl
+
+    def _try_lock(fd):
+        """Take the lock without waiting; False if another program has it."""
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        return True
+
+    def _unlock(fd):
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
+
+def _lock_dir():
+    if sys.platform == "win32":
+        return str(paths.data_dir())
+    return os.environ.get("XDG_RUNTIME_DIR") or os.path.join(tempfile.gettempdir(), f"g502-hub-lock-{os.getuid()}")
 
 
 class DeviceNotFound(Exception):
@@ -318,6 +354,11 @@ def _rgb8071_params(effect):
     return bytes(p)
 
 
+# Receivers a mouse was found behind -> its name. Without a node of its own (always so on
+# Windows), a mouse that stops answering there is asleep rather than gone.
+_seen_behind = {}
+
+
 def find_mouse():
     """(hidraw path, product id, device index) of the first supported mouse plugged in."""
     nodes = hidpp_nodes(VID)
@@ -330,6 +371,8 @@ def find_mouse():
             index = paired_index(path, RECEIVERS[product])
             if index:
                 return path, product, index
+            if path in _seen_behind:
+                raise DeviceAsleep(_seen_behind[path])
     raise DeviceNotFound("No supported G502 found (is it plugged in?)")
 
 
@@ -365,7 +408,9 @@ def paired_index(path, names):
             try:
                 if hidpp.protocol_version(timeout=0.3, retries=0)[0] < 2:
                     continue
-                if _read_name(lambda fn, params=b"": hidpp.request(hidpp.feature_index(DEVICE_NAME), fn, params)) in names:
+                name = _read_name(lambda fn, params=b"": hidpp.request(hidpp.feature_index(DEVICE_NAME), fn, params))
+                if name in names:
+                    _seen_behind[path] = names[name].name if isinstance(names, dict) else name
                     return index
             except (HidppError, TimeoutError, TypeError):
                 continue
@@ -394,7 +439,8 @@ class G502:
         try:
             self.hidpp = Hidpp(path, index)
         except PermissionError:
-            raise NoPermission(f"no permission on {path}: install udev/70-g502-hub.rules") from None
+            raise NoPermission("Windows won't let G502 Hub open the mouse" if sys.platform == "win32" else
+                               f"no permission on {path}: install udev/70-g502-hub.rules") from None
         self.path = path
         self._onboard_info = None
         self._zones = None
@@ -526,26 +572,21 @@ class G502:
         """
         if self._lock_depth == 0:
             if self._lock_fd is None:
-                runtime = os.environ.get("XDG_RUNTIME_DIR") or os.path.join(
-                    tempfile.gettempdir(), f"g502-hub-lock-{os.getuid()}")
+                runtime = _lock_dir()
                 os.makedirs(runtime, mode=0o700, exist_ok=True)
                 self._lock_fd = os.open(os.path.join(runtime, "g502-hub.lock"), os.O_RDWR | os.O_CREAT, 0o600)
             deadline = time.monotonic() + timeout
-            while True:
-                try:
-                    fcntl.flock(self._lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    if time.monotonic() > deadline:
-                        raise IOError("another program is busy with the mouse; try again") from None
-                    time.sleep(0.02)
+            while not _try_lock(self._lock_fd):
+                if time.monotonic() > deadline:
+                    raise IOError("another program is busy with the mouse; try again")
+                time.sleep(0.02)
         self._lock_depth += 1
         try:
             yield
         finally:
             self._lock_depth -= 1
             if self._lock_depth == 0:
-                fcntl.flock(self._lock_fd, fcntl.LOCK_UN)
+                _unlock(self._lock_fd)
 
     @_exclusive
     def reload_current_profile(self, dpi_index=None):

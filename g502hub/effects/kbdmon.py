@@ -9,6 +9,7 @@ Adapted from pxmouse (MIT license, https://github.com/Gianlz/pxmouse).
 
 import os
 import select
+import sys
 import threading
 import time
 from pathlib import Path
@@ -25,6 +26,9 @@ def lock_on(name: str) -> bool:
     target = str(name).strip().lower()
     if target not in LOCK_LEDS:
         return False
+    if sys.platform == "win32":
+        from . import sendinput
+        return sendinput.lock_on(target)
     for p in Path("/sys/class/leds").glob(f"*::{target}"):
         try:
             if int((p / "brightness").read_text().strip()) > 0:
@@ -55,6 +59,9 @@ class KeyboardMonitor:
         return self._thread is not None and self._thread.is_alive()
 
     def start(self):
+        if sys.platform == "win32":
+            self.available = True
+            return
         with self._start_lock:
             if self._thread is not None and self._thread.is_alive():
                 return
@@ -80,6 +87,9 @@ class KeyboardMonitor:
         code = int(code)
         if code not in ALL_MODIFIER_CODES:
             return False
+        if sys.platform == "win32":  # Windows answers directly; nothing to monitor
+            from . import sendinput
+            return sendinput.modifier_down(code)
         with self._lock:
             return code in self._pressed
 

@@ -1,4 +1,4 @@
-"""HID++ 2.0 transport over Linux hidraw.
+"""HID++ 2.0 transport over Linux hidraw, or Windows HID (winhid.py).
 
 Framing, error frames and reply matching follow docs/protocol.md §1.
 """
@@ -81,6 +81,9 @@ def hidpp_nodes(vid):
     Behind a receiver, the kernel (hid-logitech-dj) gives each paired device a node of its own,
     with the device's product id and a HID_PHYS ending in ":<device index>".
     """
+    if sys.platform == "win32":
+        from . import winhid
+        return winhid.hidpp_nodes(vid)
     found = []
     for node in sorted(glob.glob("/sys/class/hidraw/hidraw*"), key=lambda n: int(n.rsplit("hidraw", 1)[1])):
         try:
@@ -113,15 +116,24 @@ def phys_index(phys):
 
 class Hidpp:
     _sw_index = SW_START
+    _win = None  # on Windows: a winhid.HidHandle, in place of the file descriptor
+    fd = None
 
     def __init__(self, path, index=CORDED):
         self.path = path
         self.index = index
-        self.fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+        if sys.platform == "win32":
+            from .winhid import HidHandle
+            self._win = HidHandle(path)
+        else:
+            self.fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
         self.events = deque(maxlen=256)
         self._features = {0x0000: 0}
 
     def close(self):
+        if self._win is not None:
+            self._win.close()
+            self._win = None
         if self.fd is not None:
             os.close(self.fd)
             self.fd = None
@@ -136,13 +148,18 @@ class Hidpp:
         return self.fd
 
     def _read_report(self, timeout):
-        ready, _, _ = select.select([self.fd], [], [], max(timeout, 0))
-        if not ready:
-            return None
-        try:
-            data = os.read(self.fd, 64)
-        except BlockingIOError:
-            return None
+        if self._win is not None:
+            data = self._win.read(max(timeout, 0))
+            if data is None:
+                return None
+        else:
+            ready, _, _ = select.select([self.fd], [], [], max(timeout, 0))
+            if not ready:
+                return None
+            try:
+                data = os.read(self.fd, 64)
+            except BlockingIOError:
+                return None
         if TRACE:
             _trace("<", data)
         return data
@@ -162,7 +179,10 @@ class Hidpp:
         msg = msg.ljust(SIZES[report], b"\0")
 
         for attempt in range(retries + 1):
-            os.write(self.fd, msg)
+            if self._win is not None:
+                self._win.write(msg)
+            else:
+                os.write(self.fd, msg)
             if TRACE:
                 _trace(">", msg)
             deadline = time.monotonic() + timeout

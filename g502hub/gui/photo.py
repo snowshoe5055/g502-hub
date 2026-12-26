@@ -5,7 +5,6 @@ downloads the one for its mouse once from logitechg.com and keeps it in
 ~/.local/share/g502-hub. Coordinates below are in the prepared photo's pixels.
 """
 
-import os
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -15,10 +14,11 @@ import numpy as np
 from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QObject, QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen, QRadialGradient
 
+from .. import paths
 from . import theme
 from .shapes import Element, ellipse, polygon, rounded
 
-DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "g502-hub"
+DATA_DIR = paths.data_dir()
 SOURCE = "https://resource.logitechg.com/f_png,q_auto/content/dam/gaming/en/"
 
 

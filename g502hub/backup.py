@@ -1,13 +1,14 @@
 """Full dumps of the mouse's onboard memory, and restoring them."""
 
 import json
+import sys
 import time
 from pathlib import Path
 
-from . import onboard
+from . import onboard, paths
 from .device import ROM
 
-BACKUP_DIR = Path.home() / ".local/share/g502-hub/backups"
+BACKUP_DIR = paths.data_dir() / "backups" if sys.platform == "win32" else Path.home() / ".local/share/g502-hub/backups"
 
 
 def dump(dev):

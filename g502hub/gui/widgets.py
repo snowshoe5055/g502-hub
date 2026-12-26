@@ -613,7 +613,7 @@ class KeyCapture(ElideButton):
     def keyPressEvent(self, e):
         if not self.isChecked():
             return super().keyPressEvent(e)
-        code = e.nativeScanCode() - 8
+        code = keys.evdev_from_native(e.nativeScanCode())
         if code == 1 and not self._mods:  # Esc alone cancels
             self.setChecked(False)
             return
@@ -629,7 +629,7 @@ class KeyCapture(ElideButton):
     def keyReleaseEvent(self, e):
         if not self.isChecked():
             return super().keyReleaseEvent(e)
-        code = e.nativeScanCode() - 8
+        code = keys.evdev_from_native(e.nativeScanCode())
         self._held.discard(code)
         if code in keys.EVDEV_TO_MODIFIER and not self._held and self._mods:
             mods = self._mods  # modifier-only binding, e.g. a held Shift

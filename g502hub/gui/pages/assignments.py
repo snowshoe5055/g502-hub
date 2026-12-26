@@ -1,5 +1,7 @@
 """ASSIGNMENTS page: what each button does, on the primary and G-Shift layers."""
 
+import sys
+
 from PySide6.QtCore import QT_TRANSLATE_NOOP, Qt
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
                                QStackedWidget, QVBoxLayout, QWidget)
@@ -243,7 +245,8 @@ class AssignmentsPage(Page):
         self.choice_lists.append(lst)
         self.extra_keys = lst
         col.addWidget(lst)
-        self.extra_note = muted(self.tr("Linux gives some of these another job: F20 mutes the microphone, F21 to F23 "
+        self.extra_note = muted(self.tr("Useful as shortcuts nothing else uses: set them up in the app or game you want."
+                                        ) if sys.platform == "win32" else self.tr("Linux gives some of these another job: F20 mutes the microphone, F21 to F23 "
                                         "control the touchpad. To use them as plain keys, turn on “Use F13-F24 as "
                                         "usual function keys” in your desktop's keyboard options."), "Faint")
         col.addWidget(self.extra_note)

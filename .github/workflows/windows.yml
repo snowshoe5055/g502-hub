@@ -1,0 +1,41 @@
+name: Windows
+
+# Tests and builds the portable G502Hub.exe. Pushing a tag like v0.10.0-win.1 also
+# publishes it as a release; otherwise it's an artifact of the run.
+on:
+  push:
+    tags: ["v*-win.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r packaging/windows/requirements.txt
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        # The build machines have no sound card
+        run: python -m pytest -q tests/test_windows.py --deselect tests/test_windows.py::test_sound_starts
+      - name: Build
+        run: python packaging/windows/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: G502Hub-windows
+          path: dist/G502Hub.exe
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/G502Hub.exe --prerelease
+          --title "G502 Hub for Windows ${GITHUB_REF_NAME#v}"
+          --notes-file packaging/windows/RELEASE_NOTES.md

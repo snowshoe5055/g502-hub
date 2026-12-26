@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -133,10 +134,14 @@ class AudioMonitor:
         self._proc = None
         self._thread = None
         self._stopping = False
+        self._halt = threading.Event()  # Windows: ends the recording
 
     def start(self):
         with self._lock:
             if self.state == "running":
+                return
+            if sys.platform == "win32":
+                self._start_windows()
                 return
             parec = shutil.which("parec")
             if parec is None:
@@ -163,6 +168,7 @@ class AudioMonitor:
             self._proc = self._thread = None
             if self.state == "running":
                 self.state = "idle"
+        self._halt.set()
         if proc is not None:
             try:
                 proc.terminate()
@@ -184,6 +190,59 @@ class AudioMonitor:
             levels = Levels(levels.level, levels.bass, levels.mid, levels.treble, levels.centroid, beat)
         return levels
 
+    # ------------------------------------------------------------ Windows
+
+    def _start_windows(self):
+        """What the default speakers play, by WASAPI loopback (the soundcard package)."""
+        self._stopping = False
+        self._halt = threading.Event()
+        self._levels, self._beat = None, False
+        self.state, self.error = "running", None
+        self._thread = threading.Thread(target=self._record, args=(self._halt,), daemon=True, name="g502hub-audio")
+        self._thread.start()
+
+    def _record(self, halt):
+        import ctypes
+        try:
+            # Every thread that uses WASAPI needs COM. soundcard sets it up for the thread that first
+            # imports it, and refuses to load where that was done already, so the import comes first.
+            import soundcard
+        except Exception as e:
+            with self._lock:
+                self.state, self.error = "error", f"Couldn't listen to the sound: {e}"
+            return
+        ctypes.windll.ole32.CoInitializeEx(None, 0)
+        try:
+            analyzer = Analyzer(self.rate)
+            while not halt.is_set():
+                speaker = soundcard.default_speaker()
+                source = soundcard.get_microphone(speaker.id, include_loopback=True)
+                checked = time.monotonic()
+                with source.recorder(samplerate=self.rate, channels=1, blocksize=1024) as recorder:
+                    while not halt.is_set():
+                        data = recorder.record(numframes=1024)
+                        self._feed(analyzer, (np.clip(data[:, 0], -1, 1) * 32767).astype("<i2"))
+                        if time.monotonic() - checked > 3:  # follow the default device, e.g. to a headset
+                            checked = time.monotonic()
+                            if soundcard.default_speaker().id != speaker.id:
+                                break
+        except Exception as e:
+            with self._lock:
+                if not self._stopping:
+                    self.state, self.error = "error", f"Couldn't listen to the sound: {e}"
+        finally:
+            ctypes.windll.ole32.CoUninitialize()
+
+    def _feed(self, analyzer, samples):
+        levels = analyzer.feed(samples)
+        if levels is not None:
+            with self._lock:
+                self._levels = levels
+                self._beat = self._beat or levels.beat
+                self._updated = time.monotonic()
+
+    # ------------------------------------------------------------ parec
+
     def _read(self, proc):
         analyzer = Analyzer(self.rate)
         fd = proc.stdout.fileno()
@@ -198,12 +257,7 @@ class AudioMonitor:
             data = leftover + data
             usable = len(data) - len(data) % 2
             leftover = data[usable:]
-            levels = analyzer.feed(np.frombuffer(data[:usable], dtype="<i2"))
-            if levels is not None:
-                with self._lock:
-                    self._levels = levels
-                    self._beat = self._beat or levels.beat
-                    self._updated = time.monotonic()
+            self._feed(analyzer, np.frombuffer(data[:usable], dtype="<i2"))
         with self._lock:
             if self._stopping:
                 return

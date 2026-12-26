@@ -1,0 +1,7 @@
+# What the portable Windows build is made and tested with (Python 3.12)
+PySide6_Essentials==6.8.3
+numpy==2.1.3
+soundcard==0.4.6
+lupa==2.9
+pyinstaller==6.22.3
+pytest==9.2.0

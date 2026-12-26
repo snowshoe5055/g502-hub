@@ -4,6 +4,7 @@ The device is python-evdev's UInput on /dev/uinput, created on the first play.
 Each playing macro has its own thread; stopping one releases whatever it holds.
 """
 
+import sys
 import threading
 import time
 
@@ -185,11 +186,15 @@ class MacroPlayer:
     def _device(self):
         if self._backend is None:
             try:
-                self._backend = _UInputBackend()
+                if sys.platform == "win32":
+                    from .sendinput import SendInputBackend
+                    self._backend = SendInputBackend()
+                else:
+                    self._backend = _UInputBackend()
                 self.state = "ready"
             except Exception as e:  # no evdev, or /dev/uinput not writable
                 self.state = "error"
-                self.error = (f"/dev/uinput isn't writable ({e})" if isinstance(e, OSError)
+                self.error = (f"/dev/uinput isn't writable ({e})" if isinstance(e, OSError) and sys.platform != "win32"
                               else f"can't create the virtual input device ({e})")
                 return None
         return self._backend

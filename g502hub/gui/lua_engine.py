@@ -9,6 +9,7 @@ via a lazy read-only KeyboardMonitor, and synthetic input is emitted via /dev/ui
 import json
 import os
 import socket
+import sys
 import threading
 import time
 from pathlib import Path
@@ -24,8 +25,18 @@ from ..effects.sink import TrackedSink, UInputSink
 MAX_LOGS = 500
 
 
+def _system_sink():
+    if sys.platform == "win32":
+        from ..effects.sendinput import SendInputSink
+        return SendInputSink()
+    return UInputSink()
+
+
 def _hypr_cursor_pos():
     """Return (x, y) scaled to 0..65535 via Hyprland IPC if Hyprland is running, else None."""
+    if sys.platform == "win32":
+        from ..effects.sendinput import cursor_position
+        return cursor_position()
     sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
     rt = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
     base = rt / "hypr"
@@ -82,7 +93,7 @@ class LuaEngine(QObject, ScriptHost):
         self.state = state
         self.macros = macro_engine
         self._own_sink = sink is None
-        self._raw_sink = sink if sink is not None else UInputSink()
+        self._raw_sink = sink if sink is not None else _system_sink()
         self.sink = TrackedSink(self._raw_sink)
         self.scripts = scripts.load(settings.load().get("lua_scripts"))
         self._script = None

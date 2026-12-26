@@ -1,7 +1,6 @@
 """Checking GitHub for a newer release, and updating copies made by the install script."""
 
 import json
-import os
 import subprocess
 import threading
 import time
@@ -12,13 +11,13 @@ from PySide6.QtCore import QObject, Qt, Signal
 
 import g502hub
 
-from .. import about, settings
+from .. import about, paths, settings
 
 LATEST_URL = f"https://api.github.com/repos/{about.GITHUB}/g502-hub/releases/latest"
 DAY = 24 * 3600
 ROOT = Path(g502hub.__file__).resolve().parent.parent
 # Where the install script keeps the app: a git clone of main
-SCRIPT_APP = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "g502-hub" / "app"
+SCRIPT_APP = paths.data_dir() / "app"
 # What dpkg lists for the .deb from a GitHub release (packaging/deb)
 DEB_LIST = Path("/var/lib/dpkg/info/g502-hub.list")
 
@@ -71,9 +70,11 @@ def fetch_latest():
 
 
 def install_kind(root=ROOT):
-    """How this copy got here, which decides how it's updated: "script" (the install script's
+    """How this copy got here, which decides how it's updated: "windows" (no updates yet), "script" (the install script's
     clone), "source" (another checkout), "deb" (the .deb from a release) or "package" (pacman,
     the AUR, pip)."""
+    if about.WINDOWS:
+        return "windows"
     if not (root / "pyproject.toml").exists():
         return "deb" if DEB_LIST.exists() and root == Path("/usr/lib/python3/dist-packages") else "package"
     if (root / ".git").exists() and root == SCRIPT_APP.resolve():
@@ -127,7 +128,7 @@ class Updates(QObject):
             self.check()
 
     def check(self):
-        if self.checking:
+        if self.checking or self.kind == "windows":
             return
         self.checking = True
         self.changed.emit()

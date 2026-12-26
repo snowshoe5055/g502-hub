@@ -2,6 +2,7 @@
 
 import os
 import select
+import sys
 import threading
 from collections import deque
 
@@ -41,6 +42,7 @@ class ButtonSpy:
         self.state = "idle"
         self.error = None
         self._fd, self._own_fd = fd, fd is None
+        self._win = None  # on Windows: a winhid.HidHandle, in place of the file descriptor
         self._mask = 0
         self._changes = deque(maxlen=256)
         self._lock = threading.Lock()
@@ -54,7 +56,10 @@ class ButtonSpy:
         if self._thread is not None:
             return
         try:
-            if self._fd is None:
+            if self._own_fd and sys.platform == "win32":
+                from ..winhid import HidHandle
+                self._win = HidHandle(self.path)
+            elif self._fd is None:
                 self._fd = os.open(self.path, os.O_RDONLY | os.O_NONBLOCK)
         except OSError as e:
             self.state, self.error = "error", f"can't open {self.path}: {e}"
@@ -69,6 +74,9 @@ class ButtonSpy:
         if self._thread is not None:
             self._thread.join(1.0)
             self._thread = None
+        if self._win is not None:
+            self._win.close()
+            self._win = None
         if self._own_fd and self._fd is not None:
             os.close(self._fd)
             self._fd = None
@@ -91,10 +99,15 @@ class ButtonSpy:
         rest = b""
         while not self._stop.is_set():
             try:
-                ready, _, _ = select.select([self._fd], [], [], 0.1)
-                if not ready:
-                    continue
-                data = os.read(self._fd, 64)
+                if self._win is not None:
+                    data = self._win.read(0.1)
+                    if data is None:
+                        continue
+                else:
+                    ready, _, _ = select.select([self._fd], [], [], 0.1)
+                    if not ready:
+                        continue
+                    data = os.read(self._fd, 64)
             except BlockingIOError:
                 continue
             except OSError as e:  # unplugged
