@@ -1,6 +1,6 @@
 > **This is a copy of [Ahmed Saad's G502 Hub](https://github.com/Ahmedxsaad/g502-hub) that also runs on Windows.**
 > The app and its design are his work; please send bugs in the Windows version [here](https://github.com/snowshoe5055/g502-hub/issues), not to him.
-> Get the Windows test version under [Releases](https://github.com/snowshoe5055/g502-hub/releases), or [read about it](#windows-test-version).
+> Get the Windows version under [Releases](https://github.com/snowshoe5055/g502-hub/releases), or [read about it](#windows).
 
 # G502 Hub
 
@@ -78,7 +78,7 @@ installer are best effort; reports welcome.
 Close Piper / ratbagd while using G502 Hub: ratbagd overwrites the mouse's
 G-Shift layer whenever it saves.
 
-### Windows (test version)
+### Windows
 
 On Windows 10 and 11, G502 Hub is a single `G502Hub.exe` with nothing to install. Quit
 Logitech G HUB first: two programs writing to the mouse overwrite each other's settings.

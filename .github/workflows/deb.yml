@@ -21,6 +21,7 @@ permissions:
 
 jobs:
   deb:
+    if: ${{ !startsWith(github.event.release.tag_name, 'windows-v') }}
     runs-on: ubuntu-latest
     container: ubuntu:26.04
     env:

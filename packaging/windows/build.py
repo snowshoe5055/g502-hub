@@ -41,8 +41,8 @@ def main():
     from g502hub.gui.chrome import app_image
     if not app_image(256).save(str(build / "g502hub.ico")):
         sys.exit("couldn't write the icon")
-    text = f"{about.VERSION}-win.{about.WINDOWS_BUILD}"
-    nums = [int(n) for n in about.VERSION.split(".")] + [about.WINDOWS_BUILD]
+    text = about.WINDOWS_VERSION
+    nums = ([int(n) for n in about.WINDOWS_VERSION.split(".")] + [0, 0, 0])[:4]
     (build / "version.txt").write_text(VERSION_TEMPLATE.format(
         v=", ".join(str(n) for n in (nums + [0, 0, 0, 0])[:4]), text=text))
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",

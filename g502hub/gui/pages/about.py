@@ -379,7 +379,7 @@ class AboutPage(Page):
         from PySide6 import __version__ as pyside_version
         from PySide6.QtCore import qVersion
         s = self.state
-        facts = [("G502 Hub", about.VERSION + (f" · Windows test {about.WINDOWS_BUILD}" if about.WINDOWS else "")), ("Python", sys.version.split()[0]),
+        facts = [("G502 Hub", (f"Windows {about.WINDOWS_VERSION} · based on {about.VERSION}" if about.WINDOWS else about.VERSION)), ("Python", sys.version.split()[0]),
                  ("Qt · PySide6", f"{qVersion()} · {pyside_version}")]
         try:
             facts.append((self.tr("Kernel"), os.uname().release))

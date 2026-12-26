@@ -8,10 +8,10 @@ APP_NAME = "G502 Hub"
 TAGLINE = "An unofficial G HUB alternative for Logitech G502 mice, on Linux"
 VERSION = __version__
 WINDOWS = sys.platform == "win32"
-# The Windows version counts its own builds on top of VERSION. Its updates don't come from the
+# The Windows version has its own number; VERSION is the G502 Hub it is based on. Its updates don't come from the
 # Linux app's releases, so it doesn't check for any until it has a home of its own.
-WINDOWS_BUILD = 1
-DISPLAY_VERSION = f"{VERSION} for Windows, test build {WINDOWS_BUILD}" if WINDOWS else VERSION
+WINDOWS_VERSION = "1.0"
+DISPLAY_VERSION = f"for Windows {WINDOWS_VERSION} (based on {VERSION})" if WINDOWS else VERSION
 if WINDOWS:
     TAGLINE = "An unofficial G HUB alternative for Logitech G502 mice, on Windows"
 AUTHOR = "Ahmed Saad"

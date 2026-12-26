@@ -1,11 +1,11 @@
 name: Windows
 
 # Tests and builds the portable G502Hub.exe, as an artifact of the run. For a tag like
-# v0.11.0-win.1 it's also attached to that release, which is created if it isn't there.
+# windows-v1.0 it's also attached to that release, which is created if it isn't there.
 on:
   push:
     branches: ["**"]
-    tags: ["v*-win.*"]
+    tags: ["windows-v*"]
     paths:
       - packaging/windows/**
       - .github/workflows/windows.yml
@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --prerelease \
-              --title "G502 Hub for Windows ${GITHUB_REF_NAME#v}" \
+            gh release create "$GITHUB_REF_NAME" \
+              --title "G502 Hub for Windows ${GITHUB_REF_NAME#windows-v}" \
               --notes-file packaging/windows/RELEASE_NOTES.md
           gh release upload "$GITHUB_REF_NAME" dist/G502Hub.exe --clobber
